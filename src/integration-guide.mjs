@@ -47,6 +47,9 @@ function publicDetails({ routes, currency }) {
   };
 }
 
+const contentOwnership =
+  'Keep product facts in Product Bus, editorial stories and campaigns in authored content (DA where used), and layout and behavior in storefront code. Use t() from scripts/commerce/i18n.js for reusable headings, controls, accessibility labels and messages. Set storefront overrides in scripts/commerce/translations.js by site.locale or language, not in authored blocks or the English defaults in labels.js.';
+
 const pdpHooks =
   'import { buildPDPBlock, loadPDPPreview } from "./commerce/pdp-page.js"; call buildPDPBlock(main) first in buildAutoBlocks and await loadPDPPreview() first in loadEager, before decorateMain';
 const pdpLocalDevelopment =
@@ -105,6 +108,7 @@ export function integrationGuidance({
     return [
       `Edge Commerce CLI v${version} — storefront integration`,
       ...(versionNotice ? [versionNotice] : []),
+      contentOwnership,
       ...(checkout
         ? [
             'Code already copied: see .edge-commerce/manifest.json for the complete list, including scripts/commerce/site-config.js, scripts/commerce/checkout-config.js and widgets/{name}/{name}.html, .css and .js. Do not recreate those files.',
@@ -147,6 +151,7 @@ export function integrationGuidance({
     ...(versionNotice ? [versionNotice] : []),
     'First read the repository root AGENTS.md if present and the scoped commerce AGENTS.md files. Inspect the existing PDP/PLP, header, widget-link loader, styles and tests; do not assume their structure. Do not open .env files, credential stores or server secrets.',
     'Before editing, propose a file-level integration plan with confirmed facts, unknowns and external prerequisites. Stop and wait for my approval.',
+    contentOwnership,
     ...(checkout
       ? [
           'The cart, checkout, review, complete and cancel widgets are installed. Check that this site loads standalone widget links; do not silently replace its loader or publish pages.',

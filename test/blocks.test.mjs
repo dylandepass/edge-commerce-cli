@@ -44,6 +44,17 @@ async function installed(paypalClientId = 'none', setup = checkoutSetup(paypalCl
   };
   return load;
 }
+async function translated(overrides, locale = 'fr-CA') {
+  const setup = checkoutSetup('none');
+  setup.site.locale = locale;
+  const load = await installed('none', setup);
+  await writeFile(
+    path.join(load.target, 'scripts/commerce/translations.js'),
+    `export default ${JSON.stringify(overrides)};`,
+  );
+  return load;
+}
+
 function browser(
   url = 'https://store.example.com/products/example',
   html = '<main><div class="pdp"><div><div>PDP</div></div></div></main>',
@@ -93,6 +104,139 @@ async function pipelinePdp(load, product) {
   await decorate(block);
   return block;
 }
+
+test('storefront labels fall back per key, keep substitutions literal and use the message language for plurals', async () => {
+  const load = await translated(
+    {
+      'fr-CA': { 'cart.title': 'Mon panier', 'common.quantity': ' ', 'pdp.variant': false },
+      fr: {
+        'cart.title': 'Panier',
+        'common.quantity': 'Quantité',
+        'cart.removeItem': '{name} : retirer {name}',
+      },
+    },
+    'fr-ca',
+  );
+  const { t } = await load('scripts/commerce/i18n.js');
+  assert.equal(t('cart.title'), 'Mon panier');
+  assert.equal(t('common.quantity'), 'Quantité');
+  assert.equal(t('pdp.variant'), 'Product variant');
+  assert.equal(t('pdp.addToCart'), 'Add to cart');
+  assert.equal(t('cart.count', { count: 0 }), '0 items');
+  assert.equal(t('cart.count', { count: 1 }), '1 item');
+  assert.equal(t('cart.removeItem', { name: '$&{name}' }), '$&{name} : retirer $&{name}');
+  assert.equal(t('unknown'), 'unknown');
+  assert.equal(t('toString'), 'toString');
+});
+
+test('translated PDP, cart and checkout use the same dictionary without translating product facts', async () => {
+  const product = {
+    '@type': 'Product',
+    sku: 'red',
+    name: 'Road Bike',
+    offers: [{ ...offer('red', '12', 'InStock'), name: 'Road Bike' }],
+  };
+  const dom = browser(undefined, pipelineHtml(product));
+  const load = await translated({
+    'fr-CA': { 'cart.title': 'Mon panier', 'checkout.zip': 'Code postal' },
+    fr: {
+      'pdp.addToCart': 'Ajouter au panier',
+      'pdp.added': 'Ajouté au panier.',
+      'common.quantity': 'Quantité',
+      'common.orderSummary': 'Résumé',
+      'cart.removeItem': 'Retirer {name}',
+      'cart.count': { one: '{count} article', other: '{count} articles' },
+      'checkout.title': 'Paiement',
+      'checkout.intro': '<em>Texte</em>',
+      'checkout.country': 'Livraison : {country}',
+      'checkout.cartChanged': 'Panier modifié.',
+    },
+  });
+  globalThis.fetch = noFetch;
+  const block = await pipelinePdp(load, product);
+  const button = block.querySelector('button');
+  assert.equal(button.textContent, 'Ajouter au panier');
+  assert.equal(block.querySelector('input').getAttribute('aria-label'), 'Quantité');
+  button.click();
+  assert.equal(block.querySelector('[role=status]').textContent, 'Ajouté au panier.');
+
+  const cart = await load.widget('cart');
+  (await load('widgets/cart/cart.js')).default(cart);
+  assert.equal(cart.querySelector('h1').textContent, 'Mon panier');
+  assert.equal(cart.querySelector('aside').getAttribute('aria-label'), 'Résumé');
+  assert.equal(
+    cart.querySelector('.cart-line-remove').getAttribute('aria-label'),
+    'Retirer Road Bike',
+  );
+  assert.equal(cart.querySelector('.commerce-cart-count').textContent, '1 article');
+
+  const checkout = await load.widget('checkout');
+  (await load('widgets/checkout/checkout.js')).default(checkout);
+  assert.equal(checkout.querySelector('h1').textContent, 'Paiement');
+  assert.equal(
+    checkout.querySelector('.commerce-checkout-heading p').textContent,
+    '<em>Texte</em>',
+  );
+  assert.equal(checkout.querySelector('em'), null);
+  assert.equal(checkout.querySelector('.checkout-country').textContent, 'Livraison : US');
+  assert.equal(checkout.querySelector('[name=zip]').closest('label').textContent, 'Code postal');
+  assert.equal(checkout.querySelector('aside h2').textContent, 'Résumé');
+  assert.equal(
+    checkout.querySelector('.checkout-primary-action').textContent,
+    'Continue to PayPal',
+  );
+  cart.querySelector('[aria-label="Increase quantity for Road Bike"]').click();
+  assert.equal(cart.querySelector('.commerce-cart-count').textContent, '2 articles');
+  assert.equal(checkout.querySelector('.checkout-message').textContent, 'Panier modifié.');
+  cart.querySelector('.cart-line-remove').click();
+  assert.equal(cart.querySelector('.commerce-cart-count').textContent, '0 article');
+  dom.window.close();
+});
+
+test('order widgets localize loading, review, confirmation and cancellation without changing payment states', async () => {
+  const dom = browser('https://store.example.com/review?orderId=one');
+  const load = await translated({
+    fr: {
+      'review.title': 'Votre commande',
+      'review.loading': 'Chargement…',
+      'review.confirm': 'Confirmer',
+      'review.lookupFailed': 'Commande introuvable',
+      'complete.pending': 'En attente',
+      'complete.confirmation': 'Commande {id} terminée',
+      'cancel.byCustomer': 'Paiement annulé',
+    },
+  });
+  let state = 'payment_requires_confirmation';
+  globalThis.fetch = async () => response({ order: { id: 'one', state } });
+  const review = await load.widget('order-review');
+  const { default: renderReview } = await load('widgets/order-review/order-review.js');
+  await renderReview(review);
+  assert.equal(review.querySelector('[role=status]').textContent, 'Commande introuvable');
+  assert.equal(review.querySelector('button'), null);
+  sessionStorage.setItem(
+    'edge-commerce:order',
+    JSON.stringify({ orderId: 'one', email: 'test@example.com' }),
+  );
+  const pending = renderReview(review);
+  assert.equal(review.querySelector('[role=status]').textContent, 'Chargement…');
+  await pending;
+  assert.equal(review.querySelector('h1').textContent, 'Votre commande');
+  assert.equal(review.querySelector('button').textContent, 'Confirmer');
+  const complete = await load.widget('order-complete');
+  const { default: renderComplete } = await load('widgets/order-complete/order-complete.js');
+  state = 'payment_pending';
+  await renderComplete(complete);
+  assert.equal(complete.querySelector('[role=status]').textContent, 'En attente');
+  state = 'payment_completed';
+  await renderComplete(complete);
+  assert.equal(complete.querySelector('[role=status]').textContent, 'Commande one terminée');
+  dom.window.history.replaceState({}, '', '/cancel?reason=customer_cancelled');
+  const cancel = await load.widget('order-cancel');
+  (await load('widgets/order-cancel/order-cancel.js')).default(cancel);
+  assert.equal(cancel.querySelector('p').textContent, 'Paiement annulé');
+  assert.equal(cancel.querySelector('a').getAttribute('href'), '/cart');
+  dom.window.close();
+});
 
 test('PDP reads the page JSON-LD and requires a selected in-stock variant', async () => {
   const product = {

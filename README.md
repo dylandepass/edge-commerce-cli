@@ -54,6 +54,8 @@ npx --yes edge-commerce-cli@preview guide --mode manual
 - **Cart and checkout:** connect existing product pages and the header cart UI, ensure the site supports widget links, and author the checkout pages. Follow [checkout setup](docs/commerce/checkout-setup.md).
 - **PDP:** supported page loaders receive the required hooks in `scripts/scripts.js`. Custom or already integrated loaders need manual review. Follow the [product page guide](docs/commerce/pdp.md) for modes, preview configuration and local development.
 
+For other markets, set the shopper locale and add [storefront translations](docs/commerce/setup.md#storefront-labels) in `scripts/commerce/translations.js`. The starter ships English text.
+
 If you use a coding agent, `guide --mode ai` prints an optional prompt to copy into it. The CLI does not run an AI model or require model credentials.
 
 ## Manage an installation

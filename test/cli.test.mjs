@@ -44,7 +44,10 @@ test('CLI is scriptable: dry run writes nothing, apply/check output one JSON obj
     const folder = path.join(target, 'widgets', name);
     await access(path.join(folder, `${name}.js`));
     await access(path.join(folder, `${name}.css`));
-    assert.match(await readFile(path.join(folder, `${name}.html`), 'utf8'), /<h1>/);
+    assert.match(
+      await readFile(path.join(folder, `${name}.html`), 'utf8'),
+      /<h1 data-i18n="\w+\.title">/,
+    );
   }
   await assert.rejects(access(path.join(target, 'blocks/cart/cart.js')));
   await assert.rejects(access(path.join(target, 'blocks/cart-summary/cart-summary.js')));

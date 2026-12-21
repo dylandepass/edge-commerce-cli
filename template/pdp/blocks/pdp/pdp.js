@@ -1,4 +1,5 @@
 import site from '../../scripts/commerce/site-config.js';
+import { t } from '../../scripts/commerce/i18n.js';
 import pdpConfig from '../../scripts/commerce/pdp-config.js';
 import { readProduct } from '../../scripts/commerce/pdp-page.js';
 
@@ -59,11 +60,11 @@ async function createBuyBox({ product, offers, info, media }) {
   media.prepend(variantImage);
 
   const selector = document.createElement('select');
-  selector.setAttribute('aria-label', 'Product variant');
+  selector.setAttribute('aria-label', t('pdp.variant'));
   if (offers.length > 1) {
     const placeholder = document.createElement('option');
     placeholder.value = '';
-    placeholder.textContent = 'Choose a variant';
+    placeholder.textContent = t('pdp.chooseVariant');
     selector.append(placeholder);
   }
   offers.forEach((offer, index) => {
@@ -78,11 +79,11 @@ async function createBuyBox({ product, offers, info, media }) {
   quantity.type = 'number';
   quantity.min = '1';
   quantity.value = '1';
-  quantity.setAttribute('aria-label', 'Quantity');
+  quantity.setAttribute('aria-label', t('common.quantity'));
 
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = 'Add to cart';
+  button.textContent = t('pdp.addToCart');
 
   // Only a source-backed, in-stock offer in the store currency can be added.
   const cartItem = () => {
@@ -104,7 +105,7 @@ async function createBuyBox({ product, offers, info, media }) {
     variantImage.hidden = true;
     if (!selected) {
       if (selector.value !== '') {
-        status.textContent = 'This product or variant is unavailable.';
+        status.textContent = t('pdp.variantUnavailable');
       }
       return;
     }
@@ -128,22 +129,22 @@ async function createBuyBox({ product, offers, info, media }) {
   button.addEventListener('click', () => {
     const selected = cartItem();
     if (!selected) {
-      status.textContent = 'Unable to add this product. Check variant and quantity.';
+      status.textContent = t('pdp.addFailed');
       return;
     }
     try {
       addProductToCart(selected.item, Number(quantity.value));
-      status.textContent = 'Added to cart.';
+      status.textContent = t('pdp.added');
       if (site.cartBehavior !== 'stay' && site.cartDestination) {
         window.location.assign(site.cartDestination);
       }
     } catch {
-      status.textContent = 'Unable to add this product. Check variant and quantity.';
+      status.textContent = t('pdp.addFailed');
     }
   });
 
   info.append(selector, price, quantity, button, status);
-  status.textContent = offers.length > 1 ? 'Choose a variant.' : '';
+  status.textContent = offers.length > 1 ? t('pdp.chooseVariantPrompt') : '';
   show();
 }
 
@@ -183,7 +184,7 @@ export default async function decorate(block) {
   if (!offers.length) {
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
-    status.textContent = 'This product is unavailable.';
+    status.textContent = t('pdp.unavailable');
     info.append(status);
     return;
   }

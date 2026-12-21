@@ -34,6 +34,9 @@ async function fixture() {
   const target = path.join(root, 'storefront');
   await mkdir(target);
   for (const [feature, file] of [
+    ['shared', 'scripts/commerce/i18n.js'],
+    ['shared', 'scripts/commerce/labels.js'],
+    ['shared', 'scripts/commerce/translations.js'],
     ['cart-core', 'scripts/commerce/cart.js'],
     ['cart-checkout', 'widgets/cart/cart.js'],
     ['pdp', 'blocks/pdp/pdp.js'],
@@ -272,6 +275,52 @@ test('upgrade previews a source diff and updates only an unchanged installed fil
   await assert.rejects(applyPlan(blocked), { code: 'CONFLICT' });
 });
 
+test('upgrades update default labels without adopting or deleting storefront translations', async () => {
+  const { templates, target } = await fixture();
+  const setup = valid();
+  await applyPlan(await planInstall({ templates, target, setup }));
+  const overrides = 'scripts/commerce/translations.js';
+  const custom = "export default { fr: { 'cart.title': 'Panier' } };";
+  await writeFile(path.join(target, overrides), custom);
+  assert.equal((await checkInstall({ target })).outcome, 'ready');
+  const repeat = await planInstall({ templates, target, setup });
+  assert(repeat.operations.every((op) => op.action === 'unchanged'));
+  await applyPlan(repeat);
+
+  const labels = 'scripts/commerce/labels.js';
+  await writeFile(path.join(templates, 'shared', labels), '// updated defaults');
+  await writeFile(path.join(templates, 'shared', overrides), '// updated seed');
+  const upgrade = await planInstall({ templates, target, setup, mode: 'upgrade' });
+  assert.equal(upgrade.operations.find((op) => op.path === labels).action, 'update');
+  assert.equal(upgrade.operations.find((op) => op.path === overrides).action, 'unchanged');
+  await applyPlan(upgrade);
+  assert.equal(await readFile(path.join(target, labels), 'utf8'), '// updated defaults');
+  assert.equal(await readFile(path.join(target, overrides), 'utf8'), custom);
+  assert.equal((await checkInstall({ target })).outcome, 'ready');
+  const removal = await planRemoval({ target, features: ['cart-checkout'] });
+  assert.equal(removal.operations.find((op) => op.path === overrides).action, 'preserve');
+  await applyRemoval(removal);
+  assert.equal(await readFile(path.join(target, overrides), 'utf8'), custom);
+  await assert.rejects(readFile(path.join(target, labels)));
+});
+
+test('untracked translations are not adopted and local default label edits still block upgrades', async () => {
+  const { templates, target } = await fixture();
+  const file = path.join(target, 'scripts/commerce/translations.js');
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, 'export default {};');
+  const plan = await planInstall({ templates, target, setup: valid() });
+  assert.equal(plan.outcome, 'blocked');
+  assert.equal(plan.errors[0].path, 'scripts/commerce/translations.js');
+
+  const other = await fixture();
+  await applyPlan(await planInstall({ ...other, setup: valid() }));
+  await writeFile(path.join(other.target, 'scripts/commerce/labels.js'), '// edited');
+  const upgrade = await planInstall({ ...other, setup: valid(), mode: 'upgrade' });
+  assert.equal(upgrade.outcome, 'blocked');
+  assert.equal(upgrade.errors[0].path, 'scripts/commerce/labels.js');
+});
+
 test('public config edits remain untouched and check reports changes', async () => {
   const { templates, target } = await fixture();
   await applyPlan(await planInstall({ templates, target, setup: valid() }));
@@ -346,7 +395,14 @@ test('catalog-only PDP skips the cart core and generates its PDP config', async 
   const plan = await planInstall({ templates, target, setup });
   assert.deepEqual(
     plan.operations.map((op) => op.path),
-    ['blocks/pdp/pdp.js', 'scripts/commerce/pdp-config.js', 'scripts/commerce/site-config.js'],
+    [
+      'blocks/pdp/pdp.js',
+      'scripts/commerce/i18n.js',
+      'scripts/commerce/labels.js',
+      'scripts/commerce/pdp-config.js',
+      'scripts/commerce/site-config.js',
+      'scripts/commerce/translations.js',
+    ],
   );
   await applyPlan(plan);
   const config = await readFile(path.join(target, 'scripts/commerce/pdp-config.js'), 'utf8');
