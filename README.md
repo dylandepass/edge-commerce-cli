@@ -74,6 +74,20 @@ After reviewing an upgrade or removal plan, rerun it without `--dry-run` and con
 
 Conflicts block the entire installation. Upgrades preserve customer-edited files for manual merging, and removal keeps edited files. PDP hooks are managed separately from the rest of `scripts.js`: unrelated edits are preserved, while changed or moved managed hooks block upgrade and removal until reviewed.
 
+## Upload a Product Bus record
+
+```sh
+# Plan without credentials or network access. Defaults to staging.
+edge-commerce catalog upload ./product.json --org demo-org --site demo-site --json
+
+# With EDGE_COMMERCE_TOKEN already set, create the record in staging.
+edge-commerce catalog upload ./product.json --org demo-org --site demo-site --yes
+```
+
+The file must contain a single Product Bus record with a `sku`, `name`, and `path`. The CLI checks these fields, and the Commerce API validates the full record on upload. The command never overwrites a product already at that path. Use a dedicated demo org/site for testing: staging selects the API endpoint, not a separate catalog. Use `--environment production` only when you intend to target the production API.
+
+Use a Commerce bearer token with `catalog:write` permission for the target site. Inject `EDGE_COMMERCE_TOKEN` through your shell or CI secret store. `--token` overrides it, but can expose the token in shell history or process listings. The CLI does not save credentials. This command does not upload DA content or publish an EDS page.
+
 ## Documentation
 
 - [Storefront integration](docs/commerce/setup.md): configuration defaults, product-to-cart mapping and currency handling.
