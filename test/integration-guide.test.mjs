@@ -48,6 +48,8 @@ test('manual and AI guidance use public routes, never payment or model tokens', 
       assert(text.includes(`- ${route}: ${widget}`));
     }
     assert.match(text, /USD/);
+    assert.match(text, /Product Bus.*editorial.*DA.*storefront code/);
+    assert.match(text, /scripts\/commerce\/i18n\.js.*scripts\/commerce\/translations\.js/);
     assert.doesNotMatch(text, /clientId|PUBLIC_CLIENT_ID|api\.origin/);
   }
   assert.match(ai, /Stop and wait for my approval/);
@@ -83,6 +85,7 @@ test('manual and AI guidance use public routes, never payment or model tokens', 
 test('PDP-only guidance stays independent of checkout and rejects unsafe route text', () => {
   const pdp = integrationGuidance({ features: ['pdp'], currency: 'EUR', mode: 'ai' });
   assert.match(pdp, /PDP block is installed/);
+  assert.match(pdp, /scripts\/commerce\/translations\.js/);
   assert.doesNotMatch(pdp, /PayPal sandbox journeys|widget links/);
   const injected = integrationGuidance({
     features: ['cart-checkout'],

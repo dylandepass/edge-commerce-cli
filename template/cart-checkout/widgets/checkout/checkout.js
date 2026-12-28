@@ -1,18 +1,19 @@
 import site from '../../scripts/commerce/site-config.js';
+import { localizeWidget, t } from '../../scripts/commerce/i18n.js';
 import checkout from '../../scripts/commerce/checkout-config.js';
 import { getCart } from '../../scripts/commerce/cart.js';
 import { createCheckoutFlow } from '../../scripts/commerce/checkout-flow.js';
 
 const fields = [
-  ['firstName', 'First name', 'given-name', 'text'],
-  ['lastName', 'Last name', 'family-name', 'text'],
-  ['email', 'Email', 'email', 'email'],
-  ['phone', 'Phone (optional)', 'tel', 'tel'],
-  ['address1', 'Street address', 'address-line1', 'text'],
-  ['address2', 'Apartment or suite (optional)', 'address-line2', 'text'],
-  ['city', 'City', 'address-level2', 'text'],
-  ['state', 'State or region code', 'address-level1', 'text'],
-  ['zip', 'Postal code', 'postal-code', 'text'],
+  ['firstName', t('checkout.firstName'), 'given-name', 'text'],
+  ['lastName', t('checkout.lastName'), 'family-name', 'text'],
+  ['email', t('checkout.email'), 'email', 'email'],
+  ['phone', t('checkout.phone'), 'tel', 'tel'],
+  ['address1', t('checkout.address1'), 'address-line1', 'text'],
+  ['address2', t('checkout.address2'), 'address-line2', 'text'],
+  ['city', t('checkout.city'), 'address-level2', 'text'],
+  ['state', t('checkout.state'), 'address-level1', 'text'],
+  ['zip', t('checkout.zip'), 'postal-code', 'text'],
 ];
 
 const money = (amount) =>
@@ -39,8 +40,8 @@ function createSection(title, className) {
 function createCheckoutForm() {
   const form = document.createElement('form');
   form.className = 'checkout-form';
-  const contact = createSection('Contact information', 'checkout-contact');
-  const address = createSection('Shipping address', 'checkout-address');
+  const contact = createSection(t('checkout.contact'), 'checkout-contact');
+  const address = createSection(t('checkout.address'), 'checkout-address');
   const contactFields = document.createElement('div');
   contactFields.className = 'checkout-fields';
   const addressFields = document.createElement('div');
@@ -66,29 +67,29 @@ function createCheckoutForm() {
   contact.append(contactFields);
   const country = document.createElement('p');
   country.className = 'checkout-country';
-  country.textContent = `Shipping to ${checkout.country.toUpperCase()}`;
+  country.textContent = t('checkout.country', { country: checkout.country.toUpperCase() });
   address.append(country, addressFields);
 
-  const shipping = createSection('Shipping method', 'checkout-shipping');
+  const shipping = createSection(t('checkout.shipping'), 'checkout-shipping');
   const shippingIntro = document.createElement('p');
-  shippingIntro.textContent = 'Get available delivery options for your address.';
-  const shippingButton = createButton('Get shipping methods', 'checkout-secondary-action');
+  shippingIntro.textContent = t('checkout.shippingIntro');
+  const shippingButton = createButton(t('checkout.getMethods'), 'checkout-secondary-action');
   const methodLabel = document.createElement('label');
   methodLabel.className = 'checkout-field checkout-method';
   const methodText = document.createElement('span');
-  methodText.textContent = 'Delivery option';
+  methodText.textContent = t('checkout.deliveryOption');
   const method = document.createElement('select');
   method.name = 'shippingMethod';
   method.required = true;
   method.disabled = true;
   methodLabel.append(methodText, method);
-  const previewButton = createButton('Review totals', 'checkout-secondary-action', true);
+  const previewButton = createButton(t('checkout.reviewTotals'), 'checkout-secondary-action', true);
   shipping.append(shippingIntro, shippingButton, methodLabel, previewButton);
 
-  const payment = createSection('Payment', 'checkout-payment');
+  const payment = createSection(t('checkout.payment'), 'checkout-payment');
   const paymentIntro = document.createElement('p');
-  paymentIntro.textContent = 'Pay securely with PayPal after reviewing your total.';
-  const payButton = createButton('Continue to PayPal', 'checkout-primary-action', true);
+  paymentIntro.textContent = t('checkout.paymentIntro');
+  const payButton = createButton(t('checkout.pay'), 'checkout-primary-action', true);
   const message = document.createElement('p');
   message.className = 'checkout-message';
   message.setAttribute('role', 'status');
@@ -112,7 +113,7 @@ function renderSummary(summary, cart, estimatedTotal) {
   const header = document.createElement('div');
   header.className = 'checkout-summary-header';
   const heading = document.createElement('h2');
-  heading.textContent = 'Order summary';
+  heading.textContent = t('common.orderSummary');
   header.append(heading);
 
   const content = document.createElement('div');
@@ -139,7 +140,7 @@ function renderSummary(summary, cart, estimatedTotal) {
     const name = document.createElement('strong');
     name.textContent = item.name;
     const quantity = document.createElement('span');
-    quantity.textContent = `Qty ${item.quantity}`;
+    quantity.textContent = t('checkout.quantity', { quantity: item.quantity });
     details.append(name, quantity);
     const price = document.createElement('strong');
     price.textContent = money(item.quantity * Number(item.price.final));
@@ -151,23 +152,24 @@ function renderSummary(summary, cart, estimatedTotal) {
   totals.className = 'checkout-summary-totals';
   const subtotal = document.createElement('p');
   const subtotalLabel = document.createElement('span');
-  subtotalLabel.textContent = 'Subtotal';
+  subtotalLabel.textContent = t('checkout.subtotal');
   const subtotalValue = document.createElement('strong');
   subtotalValue.textContent = money(cart.subtotal);
   subtotal.append(subtotalLabel, subtotalValue);
   const shipping = document.createElement('p');
   const shippingLabel = document.createElement('span');
-  shippingLabel.textContent = 'Shipping & tax';
+  shippingLabel.textContent = t('checkout.shippingTax');
   const shippingValue = document.createElement('span');
   shippingValue.textContent =
-    estimatedTotal == null ? 'Calculated at review' : 'See estimated total';
+    estimatedTotal == null ? t('checkout.calculatedAtReview') : t('checkout.seeEstimate');
   shipping.append(shippingLabel, shippingValue);
   const total = document.createElement('p');
   total.className = 'checkout-summary-total';
   const totalLabel = document.createElement('span');
-  totalLabel.textContent = 'Estimated total';
+  totalLabel.textContent = t('checkout.estimatedTotal');
   const totalValue = document.createElement('strong');
-  totalValue.textContent = estimatedTotal == null ? 'Review totals first' : money(estimatedTotal);
+  totalValue.textContent =
+    estimatedTotal == null ? t('checkout.reviewFirst') : money(estimatedTotal);
   total.append(totalLabel, totalValue);
   totals.append(subtotal, shipping, total);
   content.append(items, totals);
@@ -221,13 +223,14 @@ function readOrderInput(form, method) {
 }
 
 export default function decorate(widget) {
+  localizeWidget(widget);
   const content = widget.querySelector('.commerce-checkout-content');
   const summary = widget.querySelector('.commerce-checkout-summary');
   const cart = getCart();
   if (!cart.count) {
     const empty = document.createElement('p');
     empty.className = 'checkout-empty';
-    empty.textContent = 'Your cart is empty.';
+    empty.textContent = t('common.emptyCart');
     content.replaceChildren(empty);
     summary.hidden = true;
     return;
@@ -242,7 +245,7 @@ export default function decorate(widget) {
   renderSummary(summary, cart);
 
   const fail = () => {
-    message.textContent = 'Unable to continue. Check the address and try again.';
+    message.textContent = t('checkout.addressError');
   };
 
   const invalidate = (event) => {
@@ -265,11 +268,11 @@ export default function decorate(widget) {
     previewButton.disabled = true;
     if (!cart.count) {
       summary.hidden = true;
-      message.textContent = 'Your cart is empty. Return to your cart before continuing.';
+      message.textContent = t('checkout.cartEmptied');
       return;
     }
     renderSummary(summary, cart);
-    message.textContent = 'Your cart changed. Get shipping methods again.';
+    message.textContent = t('checkout.cartChanged');
   });
 
   shippingButton.addEventListener('click', async () => {
@@ -293,19 +296,17 @@ export default function decorate(widget) {
         const option = document.createElement('option');
         option.value = rate.id;
         const amount = Number(rate.rate);
-        const price =
+        const label = rate.label || rate.id;
+        option.textContent =
           rate.rate != null && String(rate.rate).trim() !== '' && Number.isFinite(amount)
-            ? ` — ${money(amount)}`
-            : '';
-        option.textContent = `${rate.label || rate.id}${price}`;
+            ? t('checkout.deliveryRate', { method: label, price: money(amount) })
+            : label;
         method.append(option);
       }
 
       method.disabled = !rates.length;
       previewButton.disabled = !rates.length;
-      message.textContent = rates.length
-        ? 'Choose a shipping method, then review totals.'
-        : 'No shipping methods available.';
+      message.textContent = rates.length ? t('checkout.chooseMethod') : t('checkout.noMethods');
     } catch {
       fail();
     } finally {
@@ -334,7 +335,7 @@ export default function decorate(widget) {
       }
 
       renderSummary(summary, cart, total);
-      message.textContent = `Estimated total: ${money(total)}. PayPal approval returns to order review.`;
+      message.textContent = t('checkout.estimate', { total: money(total) });
       payButton.disabled = false;
     } catch {
       fail();

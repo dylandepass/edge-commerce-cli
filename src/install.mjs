@@ -8,6 +8,7 @@ import { integratePDP, pdpScript } from './pdp-integration.mjs';
 const release = JSON.parse(await readFile(new URL('../package.json', import.meta.url))).version;
 const hash = (data) => createHash('sha256').update(data).digest('hex');
 const manifestPath = '.edge-commerce/manifest.json';
+const translationsPath = 'scripts/commerce/translations.js';
 const allowed = (name) =>
   name &&
   !path.isAbsolute(name) &&
@@ -162,7 +163,7 @@ export async function planInstall({ templates, target, setup, mode = 'init' }) {
   // Resolve all feature files before inspecting customer destinations.
   // Catalog-only PDPs have no cart, so the cart core is not copied.
   const catalog = setup.pdp?.mode === 'catalog';
-  const features = [...(catalog ? [] : ['cart-core']), ...setup.features];
+  const features = ['shared', ...(catalog ? [] : ['cart-core']), ...setup.features];
   const planned = new Map();
   for (const feature of features) {
     let names;
@@ -177,7 +178,11 @@ export async function planInstall({ templates, target, setup, mode = 'init' }) {
       throw issue('OPERATION', `Empty ${feature} template; starter is not complete.`);
     for (const name of names) {
       if (planned.has(name)) throw issue('OPERATION', `Duplicate template destination: ${name}`);
-      planned.set(name, { content: await readFile(path.join(templates, feature, name)), feature });
+      // Like site-config.js, localization is shared until the last feature is removed.
+      planned.set(name, {
+        content: await readFile(path.join(templates, feature, name)),
+        feature: feature === 'shared' ? 'cart-core' : feature,
+      });
     }
   }
   if (
@@ -246,7 +251,11 @@ export async function planInstall({ templates, target, setup, mode = 'init' }) {
       } else {
         const bytes = await readFile(path.join(root, name));
         const currentHash = hash(bytes);
-        if (
+        if (name === translationsPath && previousEntry) {
+          content = bytes;
+          action = 'unchanged';
+          reason = 'keeping storefront translations';
+        } else if (
           name === 'scripts/commerce/site-config.js' &&
           previousEntry &&
           currentHash === previousEntry.hash
@@ -416,6 +425,8 @@ export async function applyPlan(plan) {
 
     const files = { ...previous.files };
     for (const op of plan.operations) {
+      // Keep the original seed hash so removal never deletes customer translations.
+      if (op.path === translationsPath && op.action === 'unchanged') continue;
       if (op.kind !== 'integration') files[op.path] = { feature: op.feature, hash: op.hash };
     }
     const integrations = { ...previous.integrations };
@@ -627,7 +638,7 @@ export async function checkInstall({ target }) {
     try {
       await ensureSafe(root, name);
       const current = await readFile(path.join(root, name));
-      if (hash(current) !== entry.hash) action = 'modified';
+      if (name !== translationsPath && hash(current) !== entry.hash) action = 'modified';
     } catch (error) {
       if (error.code === 'ENOENT') action = 'missing';
       else if (error.code === 'CONFLICT') action = 'modified';

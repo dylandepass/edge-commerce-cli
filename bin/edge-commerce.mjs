@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Command, CommanderError } from 'commander';
+import { uploadCatalogProduct } from '../src/catalog.mjs';
 import { CliError, pdpDefaults, siteDefaults, validateSetup } from '../src/config.mjs';
 import { installedGuidance } from '../src/integration-guide.mjs';
 import {
@@ -250,7 +251,7 @@ program.configureOutput({
 });
 program
   .name('edge-commerce')
-  .description('Copy customer-owned commerce source into an EDS storefront')
+  .description('Install Edge Commerce storefront code and manage catalog uploads')
   .version(JSON.parse(await readFile(new URL('../package.json', import.meta.url))).version)
   .addHelpText(
     'after',
@@ -338,6 +339,31 @@ program
     const result = await checkInstall({ target: options.target });
     output(result, options.json);
     if (result.outcome === 'blocked') process.exitCode = 3;
+  });
+program
+  .command('catalog')
+  .description('Work with Product Bus catalog records')
+  .command('upload <file>')
+  .description('Plan or create one product without overwriting an existing record')
+  .requiredOption('--org <name>', 'target organization')
+  .requiredOption('--site <name>', 'target site')
+  .option('--environment <name>', 'staging or production', 'staging')
+  .option('--token <token>', 'Commerce bearer token (prefer EDGE_COMMERCE_TOKEN)')
+  .option('--dry-run', 'show the target without sending a request (default)')
+  .option('--yes', 'send the create-only request')
+  .option('--json', 'print one machine-readable result')
+  .action(async (file, options) => {
+    const result = await uploadCatalogProduct(file, {
+      ...options,
+      token: options.token ?? process.env.EDGE_COMMERCE_TOKEN,
+    });
+    if (options.json) {
+      output(result, true);
+      return;
+    }
+
+    const label = result.outcome === 'created' ? 'CREATED' : 'DRY RUN (create only)';
+    process.stdout.write(`${label}: ${result.method} ${result.url}\n`);
   });
 try {
   await program.parseAsync();
